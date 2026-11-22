@@ -1,0 +1,23 @@
+# Build outputs & release packages
+ApexCoachNative/bin/
+ApexCoachNative/obj/
+dist/
+*.user
+*.suo
+*.pdb
+*.nupkg
+
+# Local runtime cache, icons, user settings & personal feedback logs
+data_cache/
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE & OS metadata
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

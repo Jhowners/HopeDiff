@@ -1,0 +1,65 @@
+<Window x:Class="ApexCoach.ChampionPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        Width="400"
+        Height="500"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+    <Border Background="#F2070B14" BorderBrush="#D4A438" BorderThickness="1.5" CornerRadius="10">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#0C1322" CornerRadius="9,9,0,0" Padding="12,9" MouseLeftButtonDown="Header_Drag">
+                <Grid>
+                    <TextBlock x:Name="TitleLbl" Text="Select Champion" Foreground="#F5CE6B" FontWeight="Bold" FontSize="14" VerticalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="ClearBtn" Style="{StaticResource HextechBtn}" Content="Clear" Padding="10,4" Margin="0,0,6,0" FontSize="11" Click="Clear_Click"/>
+                        <Button Style="{StaticResource HextechBtn}" Content="✕" Width="26" Height="24" Click="Close_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Margin="12,10,12,6" Background="#121C2E" BorderBrush="#D4A438" BorderThickness="1" CornerRadius="6" Padding="8,5">
+                <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0" Foreground="#F5EFE6" CaretBrush="#00E5D1"
+                         FontSize="13" TextChanged="SearchBox_TextChanged"/>
+            </Border>
+
+            <ScrollViewer Grid.Row="2" Margin="12,2,12,12" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ChampsList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Margin="0,2" Padding="8,5" HorizontalContentAlignment="Stretch" Style="{StaticResource HextechBtn}"
+                                    BorderBrush="{Binding BorderHex}" Click="ChampItem_Click" Tag="{Binding ChampId}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="26" Height="26" CornerRadius="4" Background="#09101C" ClipToBounds="True">
+                                        <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <TextBlock Text="{Binding ChampName}" Foreground="#F5EFE6" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <TextBlock Text="{Binding RolesText}" Foreground="#94A3B8" FontSize="10"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Background="{Binding TierBgHex}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding TierText}" Foreground="{Binding TierFgHex}" FontWeight="Bold" FontSize="10.5"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</Window>
