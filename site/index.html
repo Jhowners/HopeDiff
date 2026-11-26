@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HopeDiff — High-MMR League of Legends Companion Overlay</title>
+  <meta name="description" content="Native C# WPF League of Legends overlay with Challenger+ OP.GG builds, adaptive threat itemization, draft counter scoring, predictive jungle radar, and 1-click rune import." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #05080f;
+      --bg-panel: #0b111e;
+      --bg-card: #10192b;
+      --bg-card-hover: #152238;
+      --border: #223552;
+      --gold: #d4a438;
+      --gold-bright: #f5ce6b;
+      --gold-dim: #7c5f20;
+      --cyan: #00e5d1;
+      --green: #2ee58a;
+      --red: #ff5a67;
+      --amber: #ffb020;
+      --text: #f4efe6;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0, 229, 209, 0.12), transparent 65%),
+        radial-gradient(ellipse 60% 45% at 85% 20%, rgba(212, 164, 56, 0.11), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Top Nav */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 8, 15, 0.84);
+      border-bottom: 1px solid rgba(212, 164, 56, 0.22);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--gold-bright);
+      font-family: 'Cinzel', serif;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      font-size: 1.2rem;
+    }
+    .brand-diamond {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, rgba(212, 164, 56, 0.2), rgba(0, 229, 209, 0.1));
+      transform: rotate(45deg);
+      border-radius: 5px;
+      box-shadow: 0 0 18px rgba(212, 164, 56, 0.25);
+    }
+    .brand-diamond span { transform: rotate(-45deg); font-size: 13px; color: var(--cyan); font-weight: 800; }
+    .nav-links { display: flex; align-items: center; gap: 24px; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      transition: color .2s;
+    }
+    .nav-links a:hover { color: var(--cyan); }
+    .nav-cta { display: flex; gap: 10px; align-items: center; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all .2s ease;
+      border: 1px solid transparent;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f5ce6b, #c89b3c);
+      color: #060910;
+      box-shadow: 0 6px 26px rgba(212, 164, 56, 0.28);
+    }
+    .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(212, 164, 56, 0.42); }
+    .btn-hex {
+      background: rgba(16, 25, 43, 0.92);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-hex:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-2px); }
+
+    /* Hero */
+    .hero { padding: 72px 0 56px; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 40px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(0, 229, 209, 0.08);
+      border: 1px solid rgba(0, 229, 209, 0.35);
+      color: var(--cyan);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2.2rem, 4.2vw, 3.35rem);
+      line-height: 1.12;
+      font-weight: 800;
+      margin-bottom: 18px;
+      background: linear-gradient(180deg, #fffaf0 0%, #f5ce6b 65%, #c89b3c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      color: #cbd5e1;
+      font-size: 1.07rem;
+      max-width: 560px;
+      margin-bottom: 26px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .trust-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .trust-row span { display: inline-flex; align-items: center; gap: 6px; }
+    .trust-row b { color: var(--green); }
+
+    /* Interactive Overlay Simulator */
+    .overlay-mock {
+      background: rgba(6, 9, 16, 0.96);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 40px rgba(0, 229, 209, 0.08);
+      overflow: hidden;
+    }
+    .mock-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: linear-gradient(90deg, #121b2e, #0a101c);
+      border-bottom: 1px solid #1e2e49;
+    }
+    .mock-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+    .mock-pill {
+      background: #162238;
+      color: var(--cyan);
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .mock-langs { display: flex; gap: 4px; }
+    .lang-chip {
+      background: #0c1424;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .lang-chip.active { background: var(--gold); color: #060910; border-color: var(--gold-bright); }
+    .mock-body { padding: 12px; }
+    .scenario-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .scen-btn {
+      flex: 1;
+      min-width: 140px;
+      background: #0d1628;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .15s;
+      text-align: center;
+    }
+    .scen-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 229, 209, 0.08); }
+    .mock-hint {
+      background: #0b1829;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .mock-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: #0c121e;
+      border: 1px solid #1c2c45;
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 10px;
+    }
+    .mock-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 4px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .mock-tab.active { background: #192b49; color: var(--gold-bright); border: 1px solid rgba(212, 164, 56, 0.45); }
+    .mock-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+    .mock-card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-bottom: 5px;
+    }
+    .badge-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(46, 229, 138, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(46, 229, 138, 0.35);
+    }
+    .badge-warn {
+      background: rgba(255, 176, 32, 0.14);
+      color: var(--amber);
+      border-color: rgba(255, 176, 32, 0.35);
+    }
+    .mock-text { font-size: 0.82rem; color: #e2e8f0; }
+    .item-chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .item-chip {
+      background: #09101c;
+      border: 1px solid #2b4269;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .item-chip.best { border-color: var(--gold); color: var(--gold-bright); }
+
+    /* Sections */
+    section { padding: 64px 0; }
+    .section-head { text-align: center; max-width: 700px; margin: 0 auto 42px; }
+    .section-head .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--cyan);
+      font-size: 0.78rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .section-head h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      color: var(--gold-bright);
+      margin-bottom: 10px;
+    }
+    .section-head p { color: var(--muted); }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+    .feature-card {
+      background: linear-gradient(180deg, rgba(16, 25, 43, 0.95), rgba(10, 16, 28, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      transition: border-color .2s, transform .2s;
+    }
+    .feature-card:hover { border-color: var(--gold); transform: translateY(-3px); }
+    .icon-box {
+      width: 40px; height: 40px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      background: rgba(212, 164, 56, 0.12);
+      border: 1px solid rgba(212, 164, 56, 0.38);
+      margin-bottom: 14px;
+    }
+    .feature-card h3 { font-size: 1.06rem; color: var(--text); margin-bottom: 8px; }
+    .feature-card p { font-size: 0.9rem; color: var(--muted); }
+
+    /* Architecture flow */
+    .arch-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .arch-steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 20px;
+    }
+    .arch-step {
+      background: var(--bg-card);
+      border: 1px solid #243757;
+      border-radius: 10px;
+      padding: 16px;
+      position: relative;
+    }
+    .arch-num {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--gold-bright);
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .arch-step h4 { font-size: 0.96rem; margin-bottom: 6px; color: var(--cyan); }
+    .arch-step p { font-size: 0.84rem; color: var(--muted); }
+
+    /* Controls table & Install */
+    .kbd {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: #09101c;
+      border: 1px solid var(--gold-dim);
+      color: var(--gold-bright);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .hotkey-list { display: grid; gap: 10px; margin-top: 12px; }
+    .hotkey-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: #09101c;
+      border: 1px solid #1b2b44;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .alert-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: rgba(255, 176, 32, 0.08);
+      border: 1px solid rgba(255, 176, 32, 0.38);
+      color: #fde68a;
+      font-size: 0.86rem;
+    }
+
+    footer {
+      border-top: 1px solid #1a2840;
+      padding: 36px 0 48px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+    footer a { color: var(--cyan); text-decoration: none; }
+
+    @media (max-width: 960px) {
+      .hero-grid, .grid-3, .grid-2, .arch-steps { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <div class="brand-diamond"><span>◆</span></div>
+        <span>HOPEDIFF</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#architecture">How It Works</a>
+        <a href="#install">Install & Controls</a>
+        <a href="https://github.com/Jhowners/HopeDiff" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-gold" href="https://github.com/Jhowners/HopeDiff/releases" target="_blank" rel="noopener">Download v2.0</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="pill"><span class="dot"></span> C# WPF NATIVE • 173 CHAMPIONS • 100% READ-ONLY</div>
+          <h1>Win Drafts. Adapt Builds. Track Every Jungler.</h1>
+          <p class="hero-sub">
+            <strong>HopeDiff</strong> is an ultra-fast League of Legends companion overlay powered by live
+            <strong>OP.GG Master+ / Challenger+</strong> data, enemy-aware itemization, predictive jungle tracking,
+            and one-click rune import — built natively in C# (.NET 9 WPF) for zero mid-game lag.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-gold" href="https://github.com/Jhowners/HopeDiff/releases" target="_blank" rel="noopener">⬇ Download Windows Installer (.exe)</a>
+            <a class="btn btn-hex" href="https://github.com/Jhowners/HopeDiff" target="_blank" rel="noopener">★ View Source on GitHub</a>
+          </div>
+          <div class="trust-row">
+            <span><b>✓</b> No .NET / Python install needed</span>
+            <span><b>✓</b> Official LCU + 127.0.0.1:2999 APIs only</span>
+            <span><b>✓</b> EN • PT-BR • ES • JA</span>
+          </div>
+        </div>
+
+        <!-- Interactive Overlay Demo -->
+        <div class="overlay-mock" aria-label="Interactive HopeDiff Overlay Preview">
+          <div class="mock-titlebar">
+            <div class="mock-title">
+              <span>◆ HOPEDIFF</span>
+              <span class="mock-pill" id="mockStatus">OP.GG MASTER+ • LIVE</span>
+            </div>
+            <div class="mock-langs">
+              <button class="lang-chip active" data-lang="en">EN</button>
+              <button class="lang-chip" data-lang="pt">PT</button>
+              <button class="lang-chip" data-lang="es">ES</button>
+              <button class="lang-chip" data-lang="ja">JA</button>
+            </div>
+          </div>
+
+          <div class="mock-body">
+            <div class="scenario-bar">
+              <button class="scen-btn active" data-scen="jinx">Jinx ADC vs Caitlyn + 2 Tanks</button>
+              <button class="scen-btn" data-scen="janna">Janna SUP vs Thresh + Zed</button>
+            </div>
+
+            <div class="mock-hint" id="mockHint">
+              ⏱ Enemy Nocturne Lv6 soon — ward river bush • Next Buy: Lord Dominik's (850g left)
+            </div>
+
+            <div class="mock-tabs">
+              <button class="mock-tab" data-tab="picks">Best Picks</button>
+              <button class="mock-tab active" data-tab="build">Build</button>
+              <button class="mock-tab" data-tab="coach">Gameplan</button>
+              <button class="mock-tab" data-tab="split">◫ Split</button>
+            </div>
+
+            <div id="mockContent"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Engineered to Climb</div>
+          <h2>Built From Challenger+ Habits — Zero Clutter</h2>
+          <p>Every panel updates in place while preserving your League of Legends focus via non-activating Win32 layering.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="feature-card">
+            <div class="icon-box">⚔️</div>
+            <h3>Best Build for THIS Game</h3>
+            <p>Compares live OP.GG Master+ core paths against the 5 enemies in front of you — swapping armor pen vs tanks, sustain/resist vs assassins, or burst vs squishies.</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">👢</div>
+            <h3>Smart Next-Buy & Boots Guard</h3>
+            <p>Reads your live inventory from Riot's local endpoint (`127.0.0.1:2999`) so it never tells you to re-buy Tier-2 boots or starters, and skips carries items on enchanters.</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🛡️</div>
+            <h3>Draft Counters & Comp Radar</h3>
+            <p>Scores every champion in your role on lane counters, blind safety, AD/AP split, frontline/peel balance, and synergies (e.g., knockups for Yasuo & Samira).</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">🧭</div>
+            <h3>Predictive Jungle & Wave Coach</h3>
+            <p>Calculates 3-camp vs full-clear gank windows, Lv6 ult threats, CS/min targets vs high MMR, and upcoming cannon/objective waves.</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">◫</div>
+            <h3>Split Mode & 1-Click Runes</h3>
+            <p>View Build and Gameplan side-by-side (`◫ Build+Plan`) without mid-game tab swapping, and push runes straight to your client as `HopeDiff &lt;Champ&gt;`.</p>
+          </div>
+          <div class="feature-card">
+            <div class="icon-box">💬</div>
+            <h3>Post-Match Feedback Loop</h3>
+            <p>After 2m+ games, rate accuracy with quick issue tags and notes — logged locally (`feedback_log.jsonl`), copied to clipboard, or forwarded to Discord / GitHub.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <div class="arch-box">
+          <div class="section-head" style="margin-bottom: 18px;">
+            <div class="eyebrow">100% External & Read-Only</div>
+            <h2>How HopeDiff Works Under the Hood</h2>
+            <p>No DLL injection, no memory scraping, no Python runtime bottlenecks.</p>
+          </div>
+          <div class="arch-steps">
+            <div class="arch-step">
+              <div class="arch-num">01 / DISCOVERY</div>
+              <h4>RiotLocalService</h4>
+              <p>Auto-locates Riot `lockfile` across all drives and reads Champ Select picks, bans, roles, and live match telemetry.</p>
+            </div>
+            <div class="arch-step">
+              <div class="arch-num">02 / HIGH-MMR SYNC</div>
+              <h4>OP.GG + DataDragon</h4>
+              <p>Pulls live Master+ builds, win rates, counters, and official patch notes with 6h local caching for sub-60ms startup.</p>
+            </div>
+            <div class="arch-step">
+              <div class="arch-num">03 / COACH ENGINE</div>
+              <h4>173-Champ Logic</h4>
+              <p>Ranks Best Picks and Best Build variants dynamically based on ally synergy and fed enemy damage/heal/shield threats.</p>
+            </div>
+            <div class="arch-step">
+              <div class="arch-num">04 / WPF OVERLAY</div>
+              <h4>Win32 Ghost Layer</h4>
+              <p>Applies `WS_EX_TOOLWINDOW` + `WS_EX_NOACTIVATE` so clicks never minimize League, with `F7` click-through mode.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container grid-2">
+        <div class="feature-card">
+          <h3 style="color: var(--gold-bright); font-size: 1.2rem; margin-bottom: 10px;">📥 Quick Installation</h3>
+          <p style="margin-bottom: 12px;">Both packages are completely self-contained (Windows 10/11 x64, no extra runtimes needed):</p>
+          <ol style="padding-left: 20px; color: #cbd5e1; font-size: 0.92rem; display: grid; gap: 8px;">
+            <li>Download <strong>HopeDiff-v2.0-Setup.exe</strong> (or <strong>Portable ZIP</strong>) from <a href="https://github.com/Jhowners/HopeDiff/releases" target="_blank" rel="noopener" style="color: var(--cyan);">GitHub Releases</a>.</li>
+            <li>Set League of Legends Video Mode to <strong>Borderless</strong> (Windows cannot draw desktop overlays over Exclusive Fullscreen).</li>
+            <li>Launch <strong>HopeDiff</strong> — it auto-detects Champ Select, In-Game telemetry, and your system language.</li>
+          </ol>
+          <div class="alert-box">
+            <strong>Important:</strong> Install or extract HopeDiff <strong>outside</strong> <code>Riot Games\League of Legends</code> (the installer defaults to <code>%LocalAppData%\HopeDiff</code>). Riot Client deletes unrecognized folders inside the game directory during updates.
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <h3 style="color: var(--gold-bright); font-size: 1.2rem; margin-bottom: 10px;">⌨️ Overlay Controls</h3>
+          <p>Customize opacity, hotkeys, language, comfort pool, and feedback webhooks inside Settings.</p>
+          <div class="hotkey-list">
+            <div class="hotkey-row"><span>Show / Hide Overlay</span><span class="kbd">F9</span></div>
+            <div class="hotkey-row"><span>Ghost Click-Through Mode</span><span class="kbd">F7</span></div>
+            <div class="hotkey-row"><span>Compact Pill Toggle</span><span class="kbd">— Button</span></div>
+            <div class="hotkey-row"><span>Import Runes to Client</span><span class="kbd">Push Runes</span></div>
+            <div class="hotkey-row"><span>Post-Match / Manual Feedback</span><span class="kbd">💬 Header</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p><strong>HopeDiff</strong> — Open-source League of Legends companion overlay · <a href="https://github.com/Jhowners/HopeDiff" target="_blank" rel="noopener">github.com/Jhowners/HopeDiff</a></p>
+      <p style="margin-top: 8px;">HopeDiff isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends.</p>
+    </div>
+  </footer>
+
+  <script>
+    const DATA = {
+      jinx: {
+        status: "OP.GG MASTER+ • 62% WR vs CAITLYN",
+        hint: {
+          en: "⏱ Nocturne Lv6 soon — ward tribrush • Next Buy: Lord Dominik's (850g needed)",
+          pt: "⏱ Nocturne Nv6 em breve — warde o rio • Próximo item: Lembranças do Lorde Dominik (falta 850g)",
+          es: "⏱ Nocturne Nv6 pronto — wardea el río • Siguiente: Recuerdos de Lord Dominik (faltan 850g)",
+          ja: "⏱ Nocturne Lv6 警戒 — リバーにワード • 次の購入: ドミニク (あと850G)"
+        },
+        picks: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>#1 S+ Jinx (ADC) — Score 94/100</span><span class="badge-tag">SYNERGY: THRESH</span></div>
+            <div class="mock-text">Outscales Caitlyn in 5v5 front-to-back fights; %Armor Pen melts Ornn + Sejuani frontline.</div>
+          </div>
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>#2 S Kai'Sa (ADC) — Score 88/100</span><span class="badge-tag">HYBRID DPS</span></div>
+            <div class="mock-text">Mixed AD/AP shreds heavy armor stacking and follows Thresh hook engages safely.</div>
+          </div>`,
+        build: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>★ BEST BUILD THIS GAME (Anti-Tank)</span><span class="badge-tag">62% WR (270 Games)</span></div>
+            <div class="mock-text">Selected over flat crit because enemy team stacks 2+ armor tanks (Ornn, Sejuani).</div>
+            <div class="item-chain">
+              <span class="item-chip">Doran's Bow</span><span>→</span>
+              <span class="item-chip">Berserker's</span><span>→</span>
+              <span class="item-chip best">Yun Tal / Hexoptics</span><span>→</span>
+              <span class="item-chip best">Runaan's</span><span>→</span>
+              <span class="item-chip best">Lord Dominik's</span>
+            </div>
+          </div>
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>Runes & Alerts</span><span class="badge-tag badge-warn">ALREADY OWN BOOTS ✓</span></div>
+            <div class="mock-text">Lethal Tempo • Presence of Mind • Bloodline • Cut Down | Q &gt; W &gt; E | Flash + Barrier</div>
+          </div>`,
+        coach: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>Win Condition & Laning Script</span><span class="badge-tag">PACE: 8.6 CS/MIN</span></div>
+            <div class="mock-text">Respect Caitlyn Lv1–3 range; farm safely for 2-item crit spike, then play off Thresh lantern + passive resets.</div>
+          </div>
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>Enemy Jungle Radar</span><span class="badge-tag badge-warn">HIGH ULT THREAT</span></div>
+            <div class="mock-text">Nocturne cleared top→bot. Hold Flash until Paranoia darkness drops or stay tethered to Thresh.</div>
+          </div>`
+      },
+      janna: {
+        status: "CHALLENGER+ • 68% WR vs THRESH",
+        hint: {
+          en: "🛡 Anti-Dive Priority: Hold Q tornado for Rengar leap & Zed R shadow!",
+          pt: "🛡 Prioridade Anti-Dive: Guarde o Q para cancelar o salto do Rengar e o R do Zed!",
+          es: "🛡 Prioridad Anti-Dive: Guarda tu Q para cortar el salto de Rengar y la R de Zed.",
+          ja: "🛡 アンチダイブ: Q竜巻を Rengar 飛びつき・Zed ウルトまで温存！"
+        },
+        picks: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>#1 S+ Janna (SUPPORT) — Score 96/100</span><span class="badge-tag">HARD COUNTER</span></div>
+            <div class="mock-text">Howling Gale interrupts Thresh lantern dashes and Rengar leap; Monsoon hard-resets double assassin engage.</div>
+          </div>`,
+        build: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>★ BEST BUILD THIS GAME (Peel & Anti-Burst)</span><span class="badge-tag">ENCHANTER GUARD ✓</span></div>
+            <div class="mock-text">Strictly enchanter support items from Challenger+ OP.GG data — zero AD/carry item noise.</div>
+            <div class="item-chain">
+              <span class="item-chip">World Atlas</span><span>→</span>
+              <span class="item-chip">Ionian Boots</span><span>→</span>
+              <span class="item-chip best">Moonstone</span><span>→</span>
+              <span class="item-chip best">Shurelya's</span><span>→</span>
+              <span class="item-chip best">Redemption</span>
+            </div>
+          </div>
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>Summoners & Threat Swap</span><span class="badge-tag badge-warn">EXHAUST vs ZED</span></div>
+            <div class="mock-text">Summon Aery • Manaflow • Celerity • Scorch | W &gt; E &gt; Q | Flash + Exhaust</div>
+          </div>`,
+        coach: `
+          <div class="mock-card">
+            <div class="mock-card-hdr"><span>Teamfight Discipline</span><span class="badge-tag">VISION: 2.1/MIN</span></div>
+            <div class="mock-text">Anchor on your ADC rather than chasing picks. Exhaust Zed immediately as Death Mark lands.</div>
+          </div>`
+      }
+    };
+
+    let curScen = 'jinx';
+    let curTab = 'build';
+    let curLang = 'en';
+
+    function renderMock() {
+      const s = DATA[curScen];
+      document.getElementById('mockStatus').textContent = s.status;
+      document.getElementById('mockHint').textContent = s.hint[curLang] || s.hint.en;
+      const host = document.getElementById('mockContent');
+      if (curTab === 'split') {
+        host.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div>${s.build}</div><div>${s.coach}</div></div>`;
+      } else {
+        host.innerHTML = s[curTab];
+      }
+    }
+
+    document.querySelectorAll('.lang-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.lang-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        curLang = btn.dataset.lang;
+        renderMock();
+      });
+    });
+
+    document.querySelectorAll('.scen-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scen-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        curScen = btn.dataset.scen;
+        renderMock();
+      });
+    });
+
+    document.querySelectorAll('.mock-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mock-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        curTab = btn.dataset.tab;
+        renderMock();
+      });
+    });
+
+    renderMock();
+  </script>
+</body>
+</html>
